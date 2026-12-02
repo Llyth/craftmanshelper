@@ -28,6 +28,7 @@ Alts.lua
 Prices.lua
 Crates.lua
 AHScan.lua
+Buyer.lua
 Pouches.lua
 Reputation.lua
 Nav.lua

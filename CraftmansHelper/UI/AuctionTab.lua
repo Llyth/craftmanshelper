@@ -332,6 +332,8 @@ end
 --   shift-click  just the row itself
 --   ctrl-click   its counterpart: a writ's item, an item's writ, a crate's cheapest fill, a
 --                material's crate
+--   alt-click    buy the writ and its item (writ and writ item rows), or the crate and its cheapest fill
+--                (crate and material rows); Auction House open; Buyer.lua
 -- With the Auction House open they show in its Buy screen; otherwise shift and ctrl link (into chat),
 -- and so they do while Auctionator's Shopping tab shows, which takes the link as its search.
 -- A row: { id, other = the counterpart, writ = the writ whose search also finds its item,
@@ -352,11 +354,24 @@ function Tab:Showing()
     return self.holder ~= nil and self.holder:IsVisible() and true or false
 end
 
--- Handles a click on a row; returns whether it did (alt-clicks, and plain clicks with noPlain or the
--- Auction House closed, are left to the caller).
+-- Handles a click on a row; returns whether it did (alt-clicks it can't buy from, and plain clicks with
+-- noPlain or the Auction House closed, are left to the caller).
 function Tab:RowClick(r)
-    if IsAltKeyDown() then return false end
     local open = AHOpen()
+    if IsAltKeyDown() then
+        -- noPlain rows (All Writs) keep alt-click for their own use.
+        if not open or r.noPlain then return false end
+        if r.writ then
+            CH.Buyer:Start(r.writ)
+        elseif r.kind == "crate" then
+            CH.Buyer:StartCrate(r.id)
+        elseif r.kind == "material" and r.other then
+            CH.Buyer:StartCrate(r.other)
+        else
+            return false
+        end
+        return true
+    end
     local function Show(id)
         if not id then return false end
         if open and (r.inTab or self:BuyScreenShown() or self:Showing()) then
@@ -395,6 +410,13 @@ function Tab:AddClickHints(r, tooltip)
                 or "Click to open it in the Auction House.")
         end
         Line(string.format("Shift-click for %s, ctrl-click for %s.", h.self, h.other))
+        if not r.noPlain and AHOpen() then
+            if r.writ then
+                Line("Alt-click to buy the writ and its item, again for each next step.")
+            elseif r.kind == "crate" or (r.kind == "material" and r.other) then
+                Line("Alt-click to buy the crate and its cheapest fill, again for each next step.")
+            end
+        end
     else
         Line(string.format("Shift-click to link %s%s.", h.link,
             r.other and (", ctrl-click to link " .. h.linkOther) or ""))

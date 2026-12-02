@@ -145,7 +145,19 @@ check("click an item: both in one search", g.click(item) and g.searched == "Bomb
 check("click a material: just it", g.click(mat) and list(g.shown.values()) == [52] and g.searched is None)
 check("shift-click: just the row", click({"id": 1, "other": 11, "writ": 1, "kind": "writ", "inTab": True}, shift=True)[1] == [1])
 check("ctrl-click: the counterpart", click({"id": 1, "other": 11, "writ": 1, "kind": "writ", "inTab": True}, ctrl=True)[1] == [11])
-check("alt-click: left to the caller", click({"id": 1, "kind": "writ", "inTab": True}, alt=True)[0] is False)
+check("alt-click a row without a writ or crate: left to the caller", click({"id": 52, "kind": "material", "inTab": True}, alt=True)[0] is False)
+lua.execute("""bought, crates = {}, {}
+CH.Buyer = { Start = function(_, id) table.insert(bought, id) end, StartCrate = function(_, id) table.insert(crates, id) end }""")
+check("alt-click a crate: buys it and a fill", click({"id": 500, "other": 52, "kind": "crate"}, alt=True)[0] is True
+      and list(g.crates.values()) == [500])
+check("alt-click a material: buys its crate and a fill", click({"id": 52, "other": 500, "kind": "material"}, alt=True)[0] is True
+      and list(g.crates.values()) == [500, 500])
+check("alt-click a writ: buys it", click({"id": 1, "other": 11, "writ": 1, "kind": "writ"}, alt=True)[0] is True
+      and list(g.bought.values()) == [1])
+check("alt-click a writ item: buys its writ", click({"id": 13, "other": 3, "writ": 3, "kind": "item"}, alt=True)[0] is True
+      and list(g.bought.values()) == [1, 3])
+check("alt-click in All Writs: left for its waypoints",
+      click({"id": 1, "writ": 1, "kind": "writ", "noPlain": True}, alt=True)[0] is False and len(g.bought) == 2)
 
 # The main window's lists: the Buy screen when it shows, else a link (chat, or Auctionator's search).
 main = {"id": 1, "other": 11, "writ": 1, "kind": "writ"}
@@ -161,6 +173,7 @@ check("All Writs: a plain click is left for the waypoint", click(dict(main, noPl
 lua.execute("AuctionHouseFrame.IsShown = function() return false end")
 check("Auction House closed: plain click left to the caller", click(main)[0] is False)
 check("Auction House closed: ctrl links the counterpart", click(main, ctrl=True)[2] == ["link11"])
+check("Auction House closed: alt-click left to the caller", click(main, alt=True)[0] is False and len(g.bought) == 2)
 check("no counterpart: ctrl-click left to the caller", click({"id": 1, "kind": "crate"}, ctrl=True)[0] is False)
 
 # The hints say the same.
@@ -172,12 +185,12 @@ check("hints, closed: links", h == "Shift-click to link the writ, ctrl-click to 
 lua.execute("AuctionHouseFrame.IsShown = function() return true end")
 h = g.hints(lua.table_from(main))
 check("hints, open: the three clicks", h == "Click to search the Auction House for the writ and its item. | "
-      "Shift-click for just the writ, ctrl-click for just the item.", h)
+      "Shift-click for just the writ, ctrl-click for just the item. | Alt-click to buy the writ and its item, again for each next step.", h)
 h = g.hints(lua.table_from(dict(main, noPlain=True)))
 check("hints, All Writs: no plain click", h == "Shift-click for just the writ, ctrl-click for just the item.", h)
 h = g.hints(lua.table_from({"id": 500, "other": 52, "kind": "crate"}))
 check("hints, crate", h == "Click to open it in the Auction House. | Shift-click for the crate, ctrl-click for its "
-      "cheapest fill.", h)
+      "cheapest fill. | Alt-click to buy the crate and its cheapest fill, again for each next step.", h)
 
 print()
 print("All passed" if failures == 0 else f"{failures} test(s) failed")

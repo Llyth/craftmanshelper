@@ -147,6 +147,7 @@ end
 ---------------------------------------------------------------------------
 
 local queue, total, current, timer = {}, 0, nil, nil
+Scan.auctions = {} -- itemID -> the last search's auctions { price = buyout, count, id = auctionID }, cheapest first
 
 function Scan:IsRunning()
     return current ~= nil or #queue > 0
@@ -243,9 +244,14 @@ function Scan:ITEM_SEARCH_RESULTS_UPDATED(_, itemKey)
         local r = AH.GetItemSearchResultInfo(itemKey, i)
         -- Only auctions you can buy out: bid-only ones have no buyout.
         if r and (r.buyoutAmount or 0) > 0 and (r.quantity or 0) > 0 then
-            table.insert(listings, { price = r.buyoutAmount, count = r.quantity })
+            -- Your own auctions and your other characters' can't be bought: no ID to buy them by.
+            local mine = r.containsOwnerItem or r.containsAccountItem
+            table.insert(listings, { price = r.buyoutAmount, count = r.quantity, id = not mine and r.auctionID or nil })
         end
     end
+    -- Auction IDs are only good while the Auction House is open, so they're kept out of the saved data.
+    table.sort(listings, function(a, b) return a.price < b.price end)
+    Scan.auctions[itemKey.itemID] = listings
     Finish(self, itemKey.itemID, listings, true)
 end
 
@@ -254,6 +260,7 @@ function Scan:AUCTION_HOUSE_THROTTLED_SYSTEM_READY()
 end
 
 function Scan:AUCTION_HOUSE_CLOSED()
+    wipe(Scan.auctions)
     self:Stop()
 end
 
